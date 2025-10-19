@@ -1,19 +1,1658 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>My static Space</title>
-		<link rel="stylesheet" href="style.css" />
-	</head>
-	<body>
-		<div class="card">
-			<h1>Welcome to your static Space!</h1>
-			<p>You can modify this app directly by editing <i>index.html</i> in the Files and versions tab.</p>
-			<p>
-				Also don't forget to check the
-				<a href="https://huggingface.co/docs/hub/spaces" target="_blank">Spaces documentation</a>.
-			</p>
-		</div>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Precise Weight CRM</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.2.47/dist/vue.global.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f7fa;
+        }
+        .sidebar-item:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        .sidebar-item.active {
+            background-color: rgba(59, 130, 246, 0.2);
+            border-left: 4px solid #3b82f6;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .printable {
+            background: white;
+            padding: 20px;
+            margin: 20px auto;
+            max-width: 800px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Sidebar -->
+        <div class="fixed inset-y-0 left-0 w-64 bg-white shadow-lg z-50">
+            <div class="flex items-center justify-center h-16 bg-blue-600 text-white">
+                <i data-feather="scale" class="w-6 h-6 mr-2"></i>
+                <span class="text-xl font-semibold">Precise Weight</span>
+            </div>
+            <div class="px-4 py-4">
+                <div class="flex items-center px-4 py-3 bg-blue-50 rounded-lg">
+                    <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                        <i data-feather="user" class="text-blue-600"></i>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm font-medium text-gray-900">Admin User</p>
+                        <p class="text-sm text-gray-500">Administrator</p>
+                    </div>
+                </div>
+                <nav class="mt-6">
+                    <div class="px-2 py-3 sidebar-item cursor-pointer active" @click="currentView = 'dashboard'">
+                        <div class="flex items-center">
+                            <i data-feather="home" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Dashboard</span>
+                        </div>
+                    </div>
+                    <div class="px-2 py-3 sidebar-item cursor-pointer" @click="currentView = 'customers'">
+                        <div class="flex items-center">
+                            <i data-feather="users" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Customers</span>
+                        </div>
+                    </div>
+                    <div class="px-2 py-3 sidebar-item cursor-pointer" @click="currentView = 'scales'">
+                        <div class="flex items-center">
+                            <i data-feather="package" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Scales Inventory</span>
+                        </div>
+                    </div>
+                    <div class="px-2 py-3 sidebar-item cursor-pointer" @click="currentView = 'tickets'">
+                        <div class="flex items-center">
+                            <i data-feather="clipboard" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Service Tickets</span>
+                        </div>
+                    </div>
+                    <div class="px-2 py-3 sidebar-item cursor-pointer" @click="currentView = 'transactions'">
+                        <div class="flex items-center">
+                            <i data-feather="activity" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Weighing Transactions</span>
+                        </div>
+                    </div>
+                    <div class="px-2 py-3 sidebar-item cursor-pointer" @click="currentView = 'invoices'">
+                        <div class="flex items-center">
+                            <i data-feather="file-text" class="text-blue-600"></i>
+                            <span class="ml-3 text-gray-700">Invoices & Payments</span>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="ml-64">
+            <!-- Top Navigation -->
+            <div class="h-16 bg-white shadow-sm flex items-center justify-between px-6">
+                <div class="flex items-center">
+                    <h2 class="text-lg font-semibold text-gray-800">{{ getViewTitle() }}</h2>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <input type="text" placeholder="Search..." class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <i data-feather="search" class="absolute left-3 top-2.5 text-gray-400"></i>
+                    </div>
+                    <div class="relative">
+                        <i data-feather="bell" class="text-gray-500 cursor-pointer"></i>
+                        <span class="absolute top-0 right-0 h-2 w-2 rounded-full bg-red-500"></span>
+                    </div>
+                    <div class="flex items-center">
+                        <span class="text-sm font-medium mr-2">Admin</span>
+                        <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                            <i data-feather="user" class="text-blue-600"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Area -->
+            <div class="p-6">
+                <!-- Dashboard View -->
+                <div v-if="currentView === 'dashboard'" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="bg-white rounded-lg shadow p-6 dashboard-card transition-all duration-300">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-500 text-sm">Total Customers</p>
+                                    <h3 class="text-2xl font-bold text-gray-800 mt-1">248</h3>
+                                </div>
+                                <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                                    <i data-feather="users" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <span class="text-green-500 text-sm font-medium">+12% from last month</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow p-6 dashboard-card transition-all duration-300">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-500 text-sm">Active Scales</p>
+                                    <h3 class="text-2xl font-bold text-gray-800 mt-1">94</h3>
+                                </div>
+                                <div class="p-3 rounded-full bg-green-100 text-green-600">
+                                    <i data-feather="package" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <span class="text-red-500 text-sm font-medium">-3% from last month</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow p-6 dashboard-card transition-all duration-300">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-500 text-sm">Pending Tickets</p>
+                                    <h3 class="text-2xl font-bold text-gray-800 mt-1">18</h3>
+                                </div>
+                                <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                                    <i data-feather="alert-circle" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <span class="text-green-500 text-sm font-medium">+5% from last month</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow p-6 dashboard-card transition-all duration-300">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-500 text-sm">Monthly Revenue</p>
+                                    <h3 class="text-2xl font-bold text-gray-800 mt-1">KES 1,248,000</h3>
+                                </div>
+                                <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                                    <i data-feather="dollar-sign" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <span class="text-green-500 text-sm font-medium">+22% from last month</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Recent Transactions -->
+                        <div class="bg-white rounded-lg shadow col-span-2">
+                            <div class="border-b border-gray-200 px-6 py-4">
+                                <h3 class="text-lg font-semibold text-gray-800">Recent Weighing Transactions</h3>
+                            </div>
+                            <div class="p-6">
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-gray-200">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Weight (kg)</th>
+                                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount (KES)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="bg-white divide-y divide-gray-200">
+                                            <tr v-for="transaction in recentTransactions" :key="transaction.id">
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ transaction.date }}</td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.customer }}</td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.item }}</td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.weight }}</td>
+                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ transaction.amount }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="mt-4 flex justify-end">
+                                    <button @click="currentView = 'transactions'" class="px-4 py-2 text-sm text-blue-600 hover:text-blue-800 font-medium">View All Transactions</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Upcoming Services -->
+                        <div class="bg-white rounded-lg shadow">
+                            <div class="border-b border-gray-200 px-6 py-4">
+                                <h3 class="text-lg font-semibold text-gray-800">Upcoming Services</h3>
+                            </div>
+                            <div class="p-6">
+                                <div class="space-y-4">
+                                    <div v-for="service in upcomingServices" :key="service.id" class="border-l-4 border-blue-500 pl-4 py-2">
+                                        <p class="text-sm font-medium text-gray-900">{{ service.scale }}</p>
+                                        <p class="text-sm text-gray-500">{{ service.date }}</p>
+                                        <p class="text-xs text-gray-400 mt-1">{{ service.location }}</p>
+                                        <div class="mt-2 flex space-x-2">
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Calibration</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-4">
+                                    <button @click="currentView = 'tickets'" class="w-full px-4 py-2 text-sm text-blue-600 hover:text-blue-800 font-medium">View All Services</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Customers View -->
+                <div v-if="currentView === 'customers'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Customer Management</h2>
+                        <button @click="showCustomerModal = true" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center">
+                            <i data-feather="plus" class="w-4 h-4 mr-2"></i>
+                            Add Customer
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                            <div class="relative w-64">
+                                <input type="text" placeholder="Search customers..." class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full">
+                                <i data-feather="search" class="absolute left-3 top-2.5 text-gray-400"></i>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button class="px-3 py-2 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                    <i data-feather="filter" class="w-4 h-4"></i>
+                                </button>
+                                <button class="px-3 py-2 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                    <i data-feather="download" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sites</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contracts</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Activity</th>
+                                            <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200">
+                                        <tr v-for="customer in customers" :key="customer.id">
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <div class="flex items-center">
+                                                    <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                                                        <i data-feather="user" class="text-blue-600"></i>
+                                                    </div>
+                                                    <div class="ml-4">
+                                                        <div class="text-sm font-medium text-gray-900">{{ customer.name }}</div>
+                                                        <div class="text-sm text-gray-500">{{ customer.company }}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <div class="text-sm text-gray-900">{{ customer.phone }}</div>
+                                                <div class="text-sm text-gray-500">{{ customer.email }}</div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                    {{ customer.sites }} sites
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {{ customer.contracts }}
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                {{ customer.lastActivity }}
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button @click="viewCustomer(customer)" class="text-blue-600 hover:text-blue-900 mr-3">View</button>
+                                                <button @click="editCustomer(customer)" class="text-green-600 hover:text-green-900 mr-3">Edit</button>
+                                                <button @click="deleteCustomer(customer)" class="text-red-600 hover:text-red-900">Delete</button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-4 flex items-center justify-between">
+                                <div class="text-sm text-gray-500">
+                                    Showing <span class="font-medium">1</span> to <span class="font-medium">10</span> of <span class="font-medium">248</span> results
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50" disabled>
+                                        <i data-feather="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                        <i data-feather="chevron-right" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scales Inventory View -->
+                <div v-if="currentView === 'scales'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Scales Inventory</h2>
+                        <button @click="showScaleModal = true" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center">
+                            <i data-feather="plus" class="w-4 h-4 mr-2"></i>
+                            Add Scale
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div v-for="scale in scales" :key="scale.id" class="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow duration-300">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-800">{{ scale.model }}</h3>
+                                    <p class="text-sm text-gray-500 mt-1">Serial: {{ scale.serial }}</p>
+                                </div>
+                                <div class="p-2 rounded-full" :class="scale.status === 'Active' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'">
+                                    <i data-feather="circle" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 space-y-2">
+                                <div class="flex justify-between">
+                                    <span class="text-sm text-gray-500">Location:</span>
+                                    <span class="text-sm font-medium">{{ scale.location }}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-sm text-gray-500">Installed:</span>
+                                    <span class="text-sm font-medium">{{ scale.installationDate }}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-sm text-gray-500">Last Calibration:</span>
+                                    <span class="text-sm font-medium">{{ scale.lastCalibration }}</span>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-200 flex justify-between">
+                                <button @click="viewScale(scale)" class="text-blue-600 hover:text-blue-800 text-sm font-medium">Details</button>
+                                <button @click="requestService(scale)" class="text-yellow-600 hover:text-yellow-800 text-sm font-medium">Request Service</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Service Tickets View -->
+                <div v-if="currentView === 'tickets'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Service Tickets</h2>
+                        <button @click="showTicketModal = true" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center">
+                            <i data-feather="plus" class="w-4 h-4 mr-2"></i>
+                            Create Ticket
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <div class="border-b border-gray-200 px-6 py-4">
+                            <div class="flex justify-between items-center">
+                                <div class="relative w-64">
+                                    <input type="text" placeholder="Search tickets..." class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full">
+                                    <i data-feather="search" class="absolute left-3 top-2.5 text-gray-400"></i>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <div class="relative">
+                                        <select class="appearance-none pl-3 pr-8 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                            <option>All Status</option>
+                                            <option>Open</option>
+                                            <option>In Progress</option>
+                                            <option>Completed</option>
+                                        </select>
+                                        <i data-feather="chevron-down" class="absolute right-3 top-2.5 text-gray-400 pointer-events-none"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="space-y-4">
+                                <div v-for="ticket in tickets" :key="ticket.id" class="border rounded-lg p-4 hover:shadow-md transition-shadow duration-300">
+                                    <div class="flex justify-between">
+                                        <div>
+                                            <h3 class="text-lg font-semibold text-gray-800">{{ ticket.title }}</h3>
+                                            <div class="flex items-center mt-1">
+                                                <span class="text-sm text-gray-500">Ticket #{{ ticket.id }}</span>
+                                                <span class="mx-2 text-gray-300">|</span>
+                                                <span class="text-sm text-gray-500">{{ ticket.customer }}</span>
+                                                <span class="mx-2 text-gray-300">|</span>
+                                                <span class="text-sm text-gray-500">{{ ticket.scale }}</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium" :class="getStatusClass(ticket.status)">
+                                                {{ ticket.status }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3">
+                                        <p class="text-sm text-gray-600">{{ ticket.description }}</p>
+                                    </div>
+                                    <div class="mt-3 flex justify-between items-center">
+                                        <div class="flex items-center">
+                                            <i data-feather="calendar" class="w-4 h-4 text-gray-400 mr-1"></i>
+                                            <span class="text-xs text-gray-500">{{ ticket.date }}</span>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button @click="viewTicket(ticket)" class="px-3 py-1 text-sm text-blue-600 hover:text-blue-800">View</button>
+                                            <button @click="printJobCard(ticket)" class="px-3 py-1 text-sm text-purple-600 hover:text-purple-800">Print Job Card</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center justify-between">
+                                <div class="text-sm text-gray-500">
+                                    Showing <span class="font-medium">1</span> to <span class="font-medium">5</span> of <span class="font-medium">18</span> results
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50" disabled>
+                                        <i data-feather="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                        <i data-feather="chevron-right" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weighing Transactions View -->
+                <div v-if="currentView === 'transactions'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Weighing Transactions</h2>
+                        <button @click="showTransactionModal = true" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center">
+                            <i data-feather="plus" class="w-4 h-4 mr-2"></i>
+                            Record Transaction
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                            <div class="flex space-x-4">
+                                <div class="relative">
+                                    <input type="text" placeholder="Search transactions..." class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                    <i data-feather="search" class="absolute left-3 top-2.5 text-gray-400"></i>
+                                </div>
+                                <div class="relative">
+                                    <select class="appearance-none pl-3 pr-8 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        <option>Last 7 days</option>
+                                        <option>Last 30 days</option>
+                                        <option>Last 3 months</option>
+                                        <option>All time</option>
+                                    </select>
+                                    <i data-feather="chevron-down" class="absolute right-3 top-2.5 text-gray-400 pointer-events-none"></i>
+                                </div>
+                            </div>
+                            <button class="px-4 py-2 border rounded-lg text-gray-600 hover:bg-gray-50 flex items-center">
+                                <i data-feather="download" class="w-4 h-4 mr-2"></i>
+                                Export
+                            </button>
+                        </div>
+                        <div class="p-6">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Weight (kg)</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rate (KES)</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount (KES)</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Scale</th>
+                                            <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200">
+                                        <tr v-for="transaction in transactions" :key="transaction.id">
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ transaction.date }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.customer }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.item }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.weight }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.rate }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ transaction.amount }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.scale }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button @click="viewTransaction(transaction)" class="text-blue-600 hover:text-blue-900 mr-3">View</button>
+                                                <button @click="createInvoice(transaction)" class="text-green-600 hover:text-green-900">Invoice</button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-4 flex items-center justify-between">
+                                <div class="text-sm text-gray-500">
+                                    Showing <span class="font-medium">1</span> to <span class="font-medium">10</span> of <span class="font-medium">287</span> results
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50" disabled>
+                                        <i data-feather="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                        <i data-feather="chevron-right" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Invoices & Payments View -->
+                <div v-if="currentView === 'invoices'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-bold text-gray-800">Invoices & Payments</h2>
+                        <div class="flex space-x-2">
+                            <button @click="showInvoiceModal = true" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center">
+                                <i data-feather="plus" class="w-4 h-4 mr-2"></i>
+                                Create Invoice
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <div class="border-b border-gray-200 px-6 py-4">
+                            <div class="flex justify-between items-center">
+                                <div class="relative w-64">
+                                    <input type="text" placeholder="Search invoices..." class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full">
+                                    <i data-feather="search" class="absolute left-3 top-2.5 text-gray-400"></i>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <div class="relative">
+                                        <select class="appearance-none pl-3 pr-8 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                            <option>All Status</option>
+                                            <option>Draft</option>
+                                            <option>Sent</option>
+                                            <option>Paid</option>
+                                            <option>Overdue</option>
+                                        </select>
+                                        <i data-feather="chevron-down" class="absolute right-3 top-2.5 text-gray-400 pointer-events-none"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice #</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount (KES)</th>
+                                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                            <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200">
+                                        <tr v-for="invoice in invoices" :key="invoice.id">
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#{{ invoice.id }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ invoice.customer }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ invoice.date }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ invoice.dueDate }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ invoice.amount }}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium" :class="getInvoiceStatusClass(invoice.status)">
+                                                    {{ invoice.status }}
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                                <button @click="viewInvoice(invoice)" class="text-blue-600 hover:text-blue-900 mr-3">View</button>
+                                                <button @click="printInvoice(invoice)" class="text-green-600 hover:text-green-900 mr-3">Print</button>
+                                                <button @click="recordPayment(invoice)" class="text-purple-600 hover:text-purple-900">Payment</button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-4 flex items-center justify-between">
+                                <div class="text-sm text-gray-500">
+                                    Showing <span class="font-medium">1</span> to <span class="font-medium">8</span> of <span class="font-medium">42</span> results
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50" disabled>
+                                        <i data-feather="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                    <button class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                                        <i data-feather="chevron-right" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <!-- Customer Modal -->
+        <div v-if="showCustomerModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Add New Customer</h3>
+                    <button @click="showCustomerModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Contact Person</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                            <input type="email" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                            <input type="tel" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                            <textarea class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Contract Type</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Standard</option>
+                                <option>Premium</option>
+                                <option>Custom</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Contract Expiry</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showCustomerModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="saveCustomer" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Customer</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scale Modal -->
+        <div v-if="showScaleModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Add New Scale</h3>
+                    <button @click="showScaleModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Serial Number</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Customer</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Select Customer</option>
+                                <option v-for="customer in customers" :key="customer.id">{{ customer.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Installation Date</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Last Calibration</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Next Calibration Due</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Active</option>
+                                <option>Inactive</option>
+                                <option>Maintenance</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showScaleModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="saveScale" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Scale</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ticket Modal -->
+        <div v-if="showTicketModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Create Service Ticket</h3>
+                    <button @click="showTicketModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Customer</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Select Customer</option>
+                                <option v-for="customer in customers" :key="customer.id">{{ customer.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Scale</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Select Scale</option>
+                                <option v-for="scale in scales" :key="scale.id">{{ scale.model }} ({{ scale.serial }})</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Issue Type</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Calibration</option>
+                                <option>Repair</option>
+                                <option>Maintenance</option>
+                                <option>Installation</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                            <textarea class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Low</option>
+                                <option>Medium</option>
+                                <option>High</option>
+                                <option>Emergency</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Scheduled Date</label>
+                            <input type="datetime-local" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Assign Technician</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>John Doe</option>
+                                <option>Jane Smith</option>
+                                <option>Robert Johnson</option>
+                                <option>Mary Williams</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showTicketModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="saveTicket" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Create Ticket</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transaction Modal -->
+        <div v-if="showTransactionModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Record Weighing Transaction</h3>
+                    <button @click="showTransactionModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-1">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Date & Time</label>
+                            <input type="datetime-local" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.datetime">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Customer</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.customer">
+                                <option>Select Customer</option>
+                                <option v-for="customer in customers" :key="customer.id">{{ customer.name }}</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Item Description</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.item">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
+                            <input type="number" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.weight">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Rate (KES/kg)</label>
+                            <input type="number" step="0.01" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.rate">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Amount (KES)</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg bg-gray-100" :value="calculateAmount()" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Scale Used</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newTransaction.scale">
+                                <option>Select Scale</option>
+                                <option v-for="scale in scales" :key="scale.id">{{ scale.model }} ({{ scale.serial }})</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                            <textarea class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="2" v-model="newTransaction.notes"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showTransactionModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="saveTransaction" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Record Transaction</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Invoice Modal -->
+        <div v-if="showInvoiceModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Create Invoice</h3>
+                    <button @click="showInvoiceModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-1">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Customer</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newInvoice.customer">
+                                <option>Select Customer</option>
+                                <option v-for="customer in customers" :key="customer.id">{{ customer.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Invoice Date</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newInvoice.date">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" v-model="newInvoice.dueDate">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <h4 class="text-md font-medium text-gray-700 mb-2">Transactions to Invoice</h4>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Weight</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rate</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    <tr v-for="transaction in transactions" :key="transaction.id">
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ transaction.date }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.item }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ transaction.weight }} kg</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">KES {{ transaction.rate }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">KES {{ transaction.amount }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                            <button @click="addToInvoice(transaction)" class="text-blue-600 hover:text-blue-900">Add</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <h4 class="text-md font-medium text-gray-700 mb-2">Invoice Items</h4>
+                        <div v-if="invoiceItems.length > 0" class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit Price</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    <tr v-for="(item, index) in invoiceItems" :key="index">
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ item.description }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.quantity }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">KES {{ item.unitPrice }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">KES {{ item.amount }}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                            <button @click="removeFromInvoice(index)" class="text-red-600 hover:text-red-900">Remove</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div v-else class="text-center py-4 text-gray-500">
+                            No items added to invoice yet
+                        </div>
+                    </div>
+
+                    <div class="mt-6 border-t pt-4">
+                        <div class="flex justify-end">
+                            <div class="w-64">
+                                <div class="flex justify-between py-2">
+                                    <span class="font-medium">Subtotal:</span>
+                                    <span>KES {{ calculateSubtotal() }}</span>
+                                </div>
+                                <div class="flex justify-between py-2">
+                                    <span class="font-medium">Tax (16%):</span>
+                                    <span>KES {{ calculateTax() }}</span>
+                                </div>
+                                <div class="flex justify-between py-2 border-t">
+                                    <span class="font-medium">Total:</span>
+                                    <span class="font-bold">KES {{ calculateTotal() }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showInvoiceModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="saveInvoice" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Create Invoice</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Modal -->
+        <div v-if="showPaymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Record Payment</h3>
+                    <button @click="showPaymentModal = false" class="text-gray-400 hover:text-gray-500">
+                        <i data-feather="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Invoice #</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg bg-gray-100 focus:outline-none" value="INV-2023-0042" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Amount Due</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg bg-gray-100 focus:outline-none" value="KES 24,800" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Payment Amount</label>
+                            <input type="number" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Enter amount">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Payment Date</label>
+                            <input type="date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                            <select class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                <option>Cash</option>
+                                <option>Cheque</option>
+                                <option>Bank Transfer</option>
+                                <option>M-Pesa</option>
+                                <option>Credit Card</option>
+                            </select>
+                        </div>
+                        <div v-if="paymentMethod === 'M-Pesa'">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">M-Pesa Code</label>
+                            <input type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Enter M-Pesa transaction code">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                            <textarea class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="2" placeholder="Any additional notes"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showPaymentModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg mr-3">Cancel</button>
+                    <button @click="processPayment" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Record Payment</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View Invoice Modal -->
+        <div v-if="showViewInvoiceModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl my-8">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Invoice #INV-2023-0042</h3>
+                    <div class="flex space-x-2">
+                        <button @click="printInvoice(currentInvoice)" class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 flex items-center">
+                            <i data-feather="printer" class="w-4 h-4 mr-2"></i>
+                            Print
+                        </button>
+                        <button @click="showViewInvoiceModal = false" class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                            <i data-feather="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6 printable" id="invoiceToPrint">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h2 class="text-2xl font-bold text-blue-600">PRECISE WEIGHT</h2>
+                            <p class="text-gray-500 mt-1">Nairobi, Kenya</p>
+                            <p class="text-gray-500">P.O. Box 12345-00100</p>
+                            <p class="text-gray-500">Tel: +254 700 123456</p>
+                            <p class="text-gray-500">Email: info@preciseweight.co.ke</p>
+                        </div>
+                        <div class="text-right">
+                            <h3 class="text-xl font-bold text-gray-800">INVOICE</h3>
+                            <p class="text-gray-500 mt-1">#INV-2023-0042</p>
+                            <p class="text-gray-500">Date: 15 May 2023</p>
+                            <p class="text-gray-500">Due Date: 30 May 2023</p>
+                        </div>
+                    </div>
+                    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-500 uppercase">Bill To:</h4>
+                            <p class="text-gray-800 font-medium mt-1">ABC Distributors Ltd</p>
+                            <p class="text-gray-600">Attn: John Mwangi</p>
+                            <p class="text-gray-600">Industrial Area, Nairobi</p>
+                            <p class="text-gray-600">P.O. Box 54321-00100</p>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-500 uppercase">Payment Details:</h4>
+                            <p class="text-gray-800 font-medium mt-1">Bank: Kenya Commercial Bank</p>
+                            <p class="text-gray-600">Account Name: Precise Weight Ltd</p>
+                            <p class="text-gray-600">Account Number: 1234567890</p>
+                            <p class="text-gray-600">Branch: Westlands</p>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit Price</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">Maize Weighing - 10 bags</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">10</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">KES 200</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">KES 2,000</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">Wheat Weighing - 15 bags</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">15</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">KES 150</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">KES 2,250</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">Beans Weighing - 8 bags</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">8</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">KES 180</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">KES 1,440</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-8 border-t pt-4">
+                        <div class="flex justify-end">
+                            <div class="w-64">
+                                <div class="flex justify-between py-2">
+                                    <span class="font-medium">Subtotal:</span>
+                                    <span>KES 5,690</span>
+                                </div>
+                                <div class="flex justify-between py-2">
+                                    <span class="font-medium">Tax (16%):</span>
+                                    <span>KES 910.40</span>
+                                </div>
+                                <div class="flex justify-between py-2 border-t">
+                                    <span class="font-medium">Total:</span>
+                                    <span class="font-bold">KES 6,600.40</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 pt-4 border-t text-center text-xs text-gray-500">
+                        <p>Thank you for your business! Please make payment by the due date to avoid late fees.</p>
+                        <p class="mt-1">For any inquiries, contact us at info@preciseweight.co.ke or call +254 700 123456</p>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="recordPayment(currentInvoice)" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center mr-3">
+                        <i data-feather="dollar-sign" class="w-4 h-4 mr-2"></i>
+                        Record Payment
+                    </button>
+                    <button @click="showViewInvoiceModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View Job Card Modal -->
+        <div v-if="showJobCardModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl my-8">
+                <div class="border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-gray-800">Job Card #SR-2023-0018</h3>
+                    <div class="flex space-x-2">
+                        <button @click="printJobCard(currentTicket)" class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50 flex items-center">
+                            <i data-feather="printer" class="w-4 h-4 mr-2"></i>
+                            Print
+                        </button>
+                        <button @click="showJobCardModal = false" class="px-3 py-1 border rounded-lg text-gray-600 hover:bg-gray-50">
+                            <i data-feather="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6 printable" id="jobCardToPrint">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h2 class="text-2xl font-bold text-blue-600">PRECISE WEIGHT</h2>
+                            <p class="text-gray-500 mt-1">Scale Service Report</p>
+                        </div>
+                        <div class="text-right">
+                            <h3 class="text-xl font-bold text-gray-800">JOB CARD</h3>
+                            <p class="text-gray-500 mt-1">#SR-2023-0018</p>
+                            <p class="text-gray-500">Date: 10 May 2023</p>
+                        </div>
+                    </div>
+                    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-500 uppercase">Customer Details:</h4>
+                            <p class="text-gray-800 font-medium mt-1">ABC Distributors Ltd</p>
+                            <p class="text-gray-600">Contact: John Mwangi</p>
+                            <p class="text-gray-600">Phone: +254 712 345678</p>
+                            <p class="text-gray-600">Location: Industrial Area, Nairobi</p>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-500 uppercase">Scale Details:</h4>
+                            <p class="text-gray-800 font-medium mt-1">Model: PW-5000</p>
+                            <p class="text-gray-600">Serial: PW5000-12345</p>
+                            <p class="text-gray-600">Capacity: 5000 kg</p>
+                            <p class="text-gray-600">Installation Date: 15 Jan 2022</p>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <div class="bg-gray-50 px-4 py-3 rounded-t-lg">
+                            <h4 class="text-sm font-medium text-gray-700">Service Request Details</h4>
+                        </div>
+                        <div class="border border-t-0 border-gray-200 p-4 rounded-b-lg">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-sm text-gray-500">Issue Type:</p>
+                                    <p class="text-sm font-medium">Calibration</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-500">Priority:</p>
+                                    <p class="text-sm font-medium">High</p>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <p class="text-sm text-gray-500">Description:</p>
+                                    <p class="text-sm">Customer reported inconsistent readings when weighing sacks of maize. Scale needs recalibration.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <div class="bg-gray-50 px-4 py-3 rounded-t-lg">
+                            <h4 class="text-sm font-medium text-gray-700">Service Performed</h4>
+                        </div>
+                        <div class="border border-t-0 border-gray-200 p-4 rounded-b-lg">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-sm text-gray-500">Technician:</p>
+                                    <p class="text-sm font-medium">James Kariuki</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm text-gray-500">Service Date:</p>
+                                    <p class="text-sm font-medium">12 May 2023</p>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <p class="text-sm text-gray-500">Actions Taken:</p>
+                                    <p class="text-sm">1. Verified inconsistency with test weights<br>
+                                    2. Performed full calibration using 100kg test weights<br>
+                                    3. Adjusted load cell settings<br>
+                                    4. Tested with customer products - readings now accurate</p>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <p class="text-sm text-gray-500">Parts Used:</p>
+                                    <p class="text-sm">- None (service only)</p>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <p class="text-sm text-gray-500">Next Service Due:</p>
+                                    <p class="text-sm font-medium">12 November 2023 (6 months)</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <div class="bg-gray-50 px-4 py-3 rounded-t-lg">
+                                <h4 class="text-sm font-medium text-gray-700">Before Service</h4>
+                            </div>
+                            <div class="border border-t-0 border-gray-200 p-4 rounded-b-lg">
+                                <img src="http://static.photos/technology/320x240/1" alt="Before service" class="w-full h-auto rounded">
+                            </div>
+                        </div>
+                        <div>
+                            <div class="bg-gray-50 px-4 py-3 rounded-t-lg">
+                                <h4 class="text-sm font-medium text-gray-700">After Service</h4>
+                            </div>
+                            <div class="border border-t-0 border-gray-200 p-4 rounded-b-lg">
+                                <img src="http://static.photos/technology/320x240/2" alt="After service" class="w-full h-auto rounded">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 pt-4 border-t">
+                        <div class="flex justify-between">
+                            <div class="text-center">
+                                <p class="text-sm text-gray-500">Customer Signature</p>
+                                <div class="mt-2 h-16 border-b border-gray-300"></div>
+                                <p class="text-xs text-gray-400 mt-1">Date: _______________</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-sm text-gray-500">Technician Signature</p>
+                                <div class="mt-2 h-16 border-b border-gray-300"></div>
+                                <p class="text-xs text-gray-400 mt-1">Date: _______________</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="border-t border-gray-200 px-6 py-4 flex justify-end">
+                    <button @click="showJobCardModal = false" class="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        feather.replace();
+        
+        const { createApp, ref, computed } = Vue;
+        const { jsPDF } = window.jspdf;
+
+        createApp({
+            setup() {
+                const currentView = ref('dashboard');
+                const showCustomerModal = ref(false);
+                const showScaleModal = ref(false);
+                const showTicketModal = ref(false);
+                const showTransactionModal = ref(false);
+                const showInvoiceModal = ref(false);
+                const showPaymentModal = ref(false);
+                const showViewInvoiceModal = ref(false);
+                const showJobCardModal = ref(false);
+                const currentInvoice = ref(null);
+                const currentTicket = ref(null);
+                const paymentMethod = ref('Cash');
+                const invoiceItems = ref([]);
+
+                const newTransaction = ref({
+                    datetime: '',
+                    customer: '',
+                    item: '',
+                    weight: 0,
+                    rate: 0,
+                    scale: '',
+                    notes: ''
+                });
+
+                const newInvoice = ref({
+                    customer: '',
+                    date: '',
+                    dueDate: ''
+                });
+
+                const getViewTitle = () => {
+                    switch(currentView.value) {
+                        case 'dashboard': return 'Dashboard';
+                        case 'customers': return 'Customer Management';
+                        case 'scales': return 'Scales Inventory';
+                        case 'tickets': return 'Service Tickets';
+                        case 'transactions': return 'Weighing Transactions';
+                        case 'invoices': return 'Invoices & Payments';
+                        default: return 'Dashboard';
+                    }
+                };
+
+                const calculateAmount = () => {
+                    const weight = parseFloat(newTransaction.value.weight) || 0;
+                    const rate = parseFloat(newTransaction.value.rate) || 0;
+                    return (weight * rate).toFixed(2);
+                };
+
+                const calculateSubtotal = () => {
+                    return invoiceItems.value.reduce((sum, item) => sum + parseFloat(item.amount), 0).toFixed(2);
+                };
+
+                const calculateTax = () => {
+                    return (parseFloat(calculateSubtotal()) * 0.16).toFixed(2);
+                };
+
+                const calculateTotal = () => {
+                    return (parseFloat(calculateSubtotal()) + parseFloat(calculateTax())).toFixed(2);
+                };
+
+                const customers = ref([
+                    { id: 1, name: 'ABC Distributors Ltd', company: 'ABC Distributors', phone: '+254 712 345678', email: 'john@abcdist.com', sites: 3, contracts: 'Standard', lastActivity: '2 days ago' },
+                    { id: 2, name: 'XYZ Millers', company: 'XYZ Group', phone: '+254 723 456789', email: 'mary@xyz.com', sites: 1, contracts: 'Premium', lastActivity: '1 week ago' },
+                    { id: 3, name: 'Green Farms Ltd', company: 'Green Farms', phone: '+254 734 567890', email: 'peter@greenfarms.co.ke', sites: 5, contracts: 'Custom', lastActivity: '3 days ago' },
+                    { id: 4, name: 'Best Grains Co.', company: 'Best Grains', phone: '+254 745 678901', email: 'brian@bestgrains.com', sites: 2, contracts: 'Standard', lastActivity: '1 day ago' },
+                    { id: 5, name: 'Agro Solutions', company: 'Agro Solutions Ltd', phone: '+254 756 789012', email: 'sarah@agrosolutions.co.ke', sites: 4, contracts: 'Premium', lastActivity: '2 weeks ago' },
+                ]);
+
+                const scales = ref([
+                    { id: 1, model: 'PW-5000', serial: 'PW5000-12345', location: 'ABC Distributors - Warehouse', installationDate: '15 Jan 2022', lastCalibration: '10 May 2023', status: 'Active' },
+                    { id: 2, model: 'PW-3000', serial: 'PW3000-67890', location: 'XYZ Millers - Loading Bay', installationDate: '22 Mar 2022', lastCalibration: '5 Apr 2023', status: 'Active' },
+                    { id: 3, model: 'PW-10000', serial: 'PW10000-54321', location: 'Green Farms - Main Shed', installationDate: '5 Oct 2021', lastCalibration: '15 Mar 2023', status: 'Maintenance' },
+                    { id: 4, model: 'PW-2000', serial: 'PW2000-98765', location: 'Best Grains - Packing Area', installationDate: '18 Feb 2023', lastCalibration: '18 Feb 2023', status: 'Active' },
+                ]);
+
+                const tickets = ref([
+                    { id: 18, title: 'Scale Calibration Required', customer: 'ABC Distributors Ltd', scale: 'PW-5000 (PW5000-12345)', description: 'Customer reported inconsistent readings when weighing sacks of maize', status: 'In Progress', date: '10 May 2023' },
+                    { id: 17, title: 'Scale Not Powering On', customer: 'Green Farms Ltd', scale: 'PW-10000 (PW10000-54321)', description: 'Scale completely unresponsive, suspected power issue', status: 'Open', date: '8 May 2023' },
+                    { id: 16, title: 'Routine Maintenance', customer: 'XYZ Millers', scale: 'PW-3000 (PW3000-67890)', description: 'Quarterly maintenance and calibration as per contract', status: 'Completed', date: '5 May 2023' },
+                    { id: 15, title: 'New Scale Installation', customer: 'Best Grains Co.', scale: 'PW-2000 (PW2000-98765)', description: 'Install new scale at packing area and train staff', status: 'Completed', date: '18 Feb 2023' },
+                ]);
+
+                const transactions = ref([
+                    { id: 1, date: '15 May 2023 09:15', customer: 'ABC Distributors Ltd', item: 'Maize - 10 bags', weight: 1000, rate: 2.00, amount: 2000, scale: 'PW-5000 (PW5000-12345)' },
+                    { id: 2, date: '14 May 2023 14:30', customer: 'XYZ Millers', item: 'Wheat - 15 bags', weight: 1500, rate: 1.50, amount: 2250, scale: 'PW-3000 (PW3000-67890)' },
+                    { id: 3, date: '14 May 2023 11:20', customer: 'Green Farms Ltd', item: 'Beans - 8 bags', weight: 800, rate: 1.80, amount: 1440, scale: 'PW-10000 (PW10000-54321)' },
+                    { id: 4, date: '13 May 2023 16:45', customer: 'Best Grains Co.', item: 'Rice - 12 bags', weight: 1200, rate: 2.20, amount: 2640, scale: 'PW-2000 (PW2000-98765)' },
+                ]);
+
+                const invoices = ref([
+                    { id: 42, customer: 'ABC Distributors Ltd', date: '15 May 2023', dueDate: '30 May 2023', amount: '6,600.40', status: 'Sent' },
+                    { id: 41, customer: 'XYZ Millers', date: '5 May 2023', dueDate: '20 May 2023', amount: '4,200.00', status: 'Paid' },
+                    { id: 40, customer: 'Green Farms Ltd', date: '28 Apr 2023', dueDate: '12 May 2023', amount: '8,750.80', status: 'Overdue' },
+                    { id: 39, customer: 'Best Grains Co.', date: '20 Apr 2023', dueDate: '5 May 2023', amount: '3,450.00', status: 'Paid' },
+                ]);
+
+                const recentTransactions = ref([
+                    { id: 1, date: 'Today, 09:15', customer: 'ABC Distributors', item: 'Maize', weight: '1000 kg', amount: 'KES 2,000' },
+                    { id: 2, date: 'Today, 08:30', customer: 'Green Farms', item: 'Wheat', weight: '1500 kg', amount: 'KES 3,750' },
+                    { id: 3, date: 'Yesterday, 16:45', customer: 'XYZ Millers', item: 'Beans', weight: '800 kg', amount: 'KES 1,440' },
+                    { id: 4, date: 'Yesterday, 14:20', customer: 'Best Grains', item: 'Rice', weight: '1200 kg', amount: 'KES 2,640' },
+                ]);
+
+                const upcomingServices = ref([
+                    { id: 1, scale: 'PW-10000 (Maintenance)', date: '18 May 2023', location: 'Green Farms - Main Shed' },
+                    { id: 2, scale: 'PW-3000 (Calibration)', date: '25 May 2023', location: 'XYZ Millers - Loading Bay' },
+                    { id: 3, scale: 'PW-5000 (Checkup)', date: '1 Jun 2023', location: 'ABC Distributors - Warehouse' },
+                ]);
+
+                const getStatusClass = (status) => {
+                    switch(status) {
+                        case 'Open': return 'bg-yellow-100 text-yellow-800';
+                        case 'In Progress': return 'bg-blue-100 text-blue-800';
+                        case 'Completed': return 'bg-green-100 text-green-800';
+                        default: return 'bg-gray-100 text-gray-800';
+                    }
+                };
+
+                const getInvoiceStatusClass = (status) => {
+                    switch(status) {
+                        case 'Paid': return 'bg-green-100 text-green-800';
+                        case 'Sent': return 'bg-blue-100 text-blue-800';
+                        case 'Overdue': return 'bg-red-100 text-red-800';
+                        case 'Draft': return 'bg-gray-100 text-gray-800';
+                        default: return 'bg-gray-100 text-gray-800';
+                    }
+                };
+
+                const viewCustomer = (customer) => {
+                    alert(`Viewing customer: ${customer.name}`);
+                };
+
+                const editCustomer = (customer) => {
+                    alert(`Editing customer: ${customer.name}`);
+                };
+
+                const deleteCustomer = (customer) => {
+                    if(confirm(`Are you sure you want to delete ${customer.name}?`)) {
+                        customers.value = customers.value.filter(c => c.id !== customer.id);
+                    }
+                };
+
+                const saveCustomer = () => {
+                    alert('Customer saved successfully');
+                    showCustomerModal.value = false;
+                };
+
+                const viewScale = (scale) => {
+                    alert(`Viewing scale: ${scale.model} (${scale.serial})`);
+                };
+
+                const requestService = (scale) => {
+                    currentView.value = 'tickets';
+                    showTicketModal.value = true;
+                };
+
+                const saveScale = () => {
+                    alert('Scale saved successfully');
+                    showScaleModal.value = false;
+                };
+
+                const viewTicket = (ticket) => {
+                    currentTicket.value = ticket;
+                    showJobCardModal.value = true;
+                };
+
+                const printJobCard = (ticket) => {
+                    currentTicket.value = ticket;
+                    setTimeout(() => {
+                        const element = document.getElementById('jobCardToPrint');
+                        html2canvas(element).then(canvas => {
+                            const imgData = canvas.toDataURL('image/png');
+                            const pdf = new jsPDF('p', 'mm', 'a4');
+                            const imgWidth = 210;
+                            const pageHeight = 295;
+                            const imgHeight = canvas.height * imgWidth / canvas.width;
+                            let heightLeft = imgHeight;
+                            let position = 0;
+                            
+                            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                            heightLeft -= pageHeight;
+                            
+                            while (heightLeft >= 0) {
+                                position = heightLeft - imgHeight;
+                                pdf.addPage();
+                                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                                heightLeft -= pageHeight;
+                            }
+                            
+                            pdf.save(`jobcard_${ticket.id}.pdf`);
+                        });
+                    }, 500);
+                };
+
+                const saveTicket = () => {
+                    alert('Service ticket created successfully');
+                    showTicketModal.value = false;
+                };
+
+                const viewTransaction = (transaction) => {
+                    alert(`Viewing transaction: ${transaction.item} for ${transaction.customer}`);
+                };
+
+                const createInvoice = (transaction) => {
+                    currentView.value = 'invoices';
+                    showInvoiceModal.value = true;
+                };
+
+                const saveTransaction = () => {
+                    const amount = calculateAmount();
+                    transactions.value.unshift({
+                        id: transactions.value.length + 1,
+                        date: new Date().toLocaleString(),
+                        customer: newTransaction.value.customer,
+                        item: newTransaction.value.item,
+                        weight: newTransaction.value.weight,
+                        rate: newTransaction.value.rate,
+                        amount: amount,
+                        scale: newTransaction.value.scale
+                    });
+                    alert('Transaction recorded successfully');
+                    showTransactionModal.value = false;
+                    newTransaction.value = {
+                        datetime: '',
+                        customer: '',
+                        item: '',
+                        weight: 0,
+                        rate: 0,
+                        scale: '',
+                        notes: ''
+                    };
+                };
+
+                const addToInvoice = (transaction) => {
+                    invoiceItems.value.push({
+                        description: `${transaction.item} (${transaction.weight}kg @ KES ${transaction.rate}/kg)`,
+                        quantity: 1,
+                        unitPrice: transaction.rate,
+                        amount: transaction.amount
+                    });
+                };
+
+                const removeFromInvoice = (index) => {
+                    invoiceItems.value.splice(index, 1);
+                };
+
+                const saveInvoice = () => {
+                    const invoiceId = invoices.value.length + 1;
+                    invoices.value.unshift({
+                        id: invoiceId,
+                        customer: newInvoice.value.customer,
+                        date: new Date().toLocaleDateString(),
+                        dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toLocaleDateString(),
+                        amount: calculateTotal(),
+                        status: 'Sent'
+                    });
+                    alert(`Invoice #${invoiceId} created successfully`);
+                    showInvoiceModal.value = false;
+                    invoiceItems.value = [];
+                    newInvoice.value = {
+                        customer: '',
+                        date: '',
+                        dueDate: ''
+                    };
+                };
+
+                const viewInvoice = (invoice) => {
+                    currentInvoice.value = invoice;
+                    showViewInvoiceModal.value = true;
+                };
+
+                const printInvoice = (invoice) => {
+                    setTimeout(() => {
+                        const element = document.getElementById('invoiceToPrint');
+                        html2canvas(element).then(canvas => {
+                            const imgData = canvas.toDataURL('image/png');
+                            const pdf = new jsPDF('p', 'mm', 'a4');
+                            const imgWidth = 210;
+                            const pageHeight = 295;
+                            const imgHeight = canvas.height * imgWidth / canvas.width;
+                            let heightLeft = imgHeight;
+                            let position = 0;
+                            
+                            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                            heightLeft -= pageHeight;
+                            
+                            while (heightLeft >= 0) {
+                                position = heightLeft - imgHeight;
+                                pdf.addPage();
+                                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                                heightLeft -= pageHeight;
+                            }
+                            
+                            pdf.save(`invoice_${invoice.id}.pdf`);
+                        });
+                    }, 500);
+                };
+
+                const recordPayment = (invoice) => {
+                    currentInvoice.value = invoice;
+                    showViewInvoiceModal.value = false;
+                    showPaymentModal.value = true;
+                };
+
+                const processPayment = () => {
+                    alert('Payment recorded successfully');
+                    showPaymentModal.value = false;
+                };
+
+                return {
+                    currentView,
+                    showCustomerModal,
+                    showScaleModal,
+                    showTicketModal,
+                    showTransactionModal,
+                    showInvoiceModal,
+                    showPaymentModal,
+                    showViewInvoiceModal,
+                    showJobCardModal,
+                    currentInvoice,
+                    currentTicket,
+                    paymentMethod,
+                    newTransaction,
+                    newInvoice,
+                    invoiceItems,
+                    customers,
+                    scales,
+                    tickets,
+                    transactions,
+                    invoices,
+                    recentTransactions,
+                    upcomingServices,
+                    getViewTitle,
+                    calculateAmount,
+                    calculateSubtotal,
+                    calculateTax,
+                    calculateTotal,
+                    getStatusClass,
+                    getInvoiceStatusClass,
+                    viewCustomer,
+                    editCustomer,
+                    deleteCustomer,
+                    saveCustomer,
+                    viewScale,
+                    requestService,
+                    saveScale,
+                    viewTicket,
+                    printJobCard,
+                    saveTicket,
+                    viewTransaction,
+                    createInvoice,
+                    saveTransaction,
+                    addToInvoice,
+                    removeFromInvoice,
+                    saveInvoice,
+                    viewInvoice,
+                    printInvoice,
+                    recordPayment,
+                    processPayment
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
 </html>
